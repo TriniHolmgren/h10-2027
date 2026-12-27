@@ -529,7 +529,11 @@ function normalize(s){
 
 /* ===================== ESTADO ===================== */
 let state = load();
-const ui = { tab: (location.hash || '#dashboard').slice(1), day: clampDay(TODAY), filter: { mode:'week', week: weekOf(TODAY < AGENDA_FROM ? AGENDA_FROM : TODAY) } };
+const W0 = weekOf(TODAY < AGENDA_FROM ? AGENDA_FROM : TODAY);
+// Filtro propio de cada pestaña: Playas arranca en "Todo", Comidas en la semana actual
+const ui = { tab: (location.hash || '#dashboard').slice(1), day: clampDay(TODAY),
+  filters: { playas: { mode:'all', week: W0 }, comidas: { mode:'week', week: W0 } } };
+Object.defineProperty(ui, 'filter', { get(){ return ui.filters[ui.tab] || ui.filters.playas; } });
 if (!['dashboard','playas','estadias','entreno','comidas'].includes(ui.tab)) ui.tab = 'dashboard';
 
 function load(){ try { const raw = localStorage.getItem(STORE_KEY); if (raw) return normalize(JSON.parse(raw)); } catch(e){} return defaultState(); }
@@ -1030,7 +1034,11 @@ function openAddPerson(){
 /* ===================== EVENTOS ===================== */
 function gotoDate(tab, d){
   ui.tab = tab; history.replaceState(null, '', '#'+tab);
-  if (tab === 'playas' || tab === 'comidas'){ ui.filter = { mode:'week', week: weekOf(clampDay(d, AGENDA_DAYS)) }; }
+  if (tab === 'playas' || tab === 'comidas'){
+    const f = ui.filters[tab], dd = clampDay(d, AGENDA_DAYS);
+    f.week = weekOf(dd);   // si está en "Semana", salta a la semana de ese día
+    if ((f.mode === 'dic' && dd >= '2027-01-01') || (f.mode === 'ene' && dd < '2027-01-01')) f.mode = 'all';
+  }
   render(); window.scrollTo(0,0);
   const el = document.getElementById('day-'+clampDay(d, AGENDA_DAYS));
   if (el) { el.scrollIntoView({ behavior:'smooth', block:'center' }); el.classList.add('flash'); }
